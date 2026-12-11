@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AI 회의록 Pro" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0F2537" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>AI 실무 회의록 Pro</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mammoth.js for client-side .docx text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#0F2537',
+              900: '#1B365D',
+              800: '#274978',
+              50: '#F0F4F8'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base & Mobile-First App Shell Styles */
+    html, body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Safe Area Padding for iOS/Android PWA */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .pt-safe {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    /* Inline Editable Styling */
+    [contenteditable="true"] {
+      outline: none;
+      border-radius: 4px;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    [contenteditable="true"]:hover {
+      background-color: #F8FAFC;
+    }
+    [contenteditable="true"]:focus {
+      background-color: #F0F4F8;
+      box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.22);
+    }
+
+    /* Placeholder Tag Highlight ([기입 필요], [확인 필요]) */
+    .tag-highlight {
+      background-color: #FEF3C7;
+      color: #92400E;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.92em;
+    }
+
+    /* Formal A4 Report Paper Container */
+    .a4-paper {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 3px rgba(15, 37, 55, 0.06);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
+
+    /* Print / A4 PDF Optimization */
+    @page {
+      size: A4 portrait;
+      margin: 15mm 15mm 15mm 15mm;
+    }
+    @media print {
+      html, body {
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 10pt !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #app-main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      #tab-document {
+        display: block !important;
+      }
+      .a4-paper {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      .tag-highlight {
+        background-color: #FEF3C7 !important;
+        color: #92400E !important;
+      }
+      tr, .agenda-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      h2, h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Fixed App Header -->
+  <header class="no-print sticky top-0 z-30 bg-[#0F2537] text-white border-b border-navy-800 shadow-sm pt-safe">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#1B365D] border border-white/15 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight leading-none">AI 실무 회의록 Pro</h1>
+          <p class="text-[11px] text-slate-300 mt-0.5 leading-none">Multimodal Minutes Studio</p>
+        </div>
+      </div>
+
+      <!-- Desktop / Tablet Landscape Top Navigation -->
+      <nav class="hidden md:flex items-center gap-1" aria-label="주 메뉴">
+        <button onclick="switchTab('create')" data-nav="create" class="nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+          새 회의록
+        </button>
+        <button onclick="switchTab('document')" data-nav="document" class="nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+          회의록 문서
+        </button>
+        <button onclick="switchTab('archive')" data-nav="archive" class="nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+          보관함
+        </button>
+        <button onclick="switchTab('settings')" data-nav="settings" class="nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+          설정
+        </button>
+      </nav>
+
+      <!-- Masking Status Indicator -->
+      <div id="header-mask-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-slate-200">
+        <span id="header-mask-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+        <span id="header-mask-text">보안 마스킹 꺼짐</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main id="app-main" class="flex-1 w-full max-w-5xl mx-auto px-4 pt-5 pb-28 md:pb-12">
+
+    <!-- ==================== TAB 1: 새 회의록 (Multimodal Input) ==================== -->
+    <section id="tab-create" class="tab-panel space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-[#0F2537]">종합 회의록 작성</h2>
+          <p class="text-xs text-slate-500 mt-0.5">음성 녹음, 손글씨 메모 사진, 녹취록 문서를 함께 올려 AI가 교차 분석한 보고서를 생성합니다.</p>
+        </div>
+        <button type="button" onclick="loadSampleData()" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#1B365D] hover:bg-slate-50 active:bg-slate-100 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+          샘플 데이터 불러오기
+        </button>
+      </div>
+
+      <!-- 1. Audio Recording Upload Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-[#F0F4F8] text-[#1B365D] flex items-center justify-center text-xs font-bold">1</span>
+            <h3 class="text-sm font-bold text-[#0F2537]">음성 녹음 파일</h3>
+            <span class="text-[11px] text-slate-400 font-medium">(선택)</span>
+          </div>
+          <span class="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">권장 20MB 이하</span>
+        </div>
+
+        <input type="file" id="audio-input" accept=".m4a,.mp3,.wav,.ogg,.webm,audio/*" class="hidden" onchange="handleAudioSelect(event)" />
+
+        <!-- Audio Upload Trigger -->
+        <div id="audio-upload-box" onclick="document.getElementById('audio-input').click()" class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:border-[#1B365D] hover:bg-[#F0F4F8]/40 transition-colors">
+          <div class="flex items-center justify-center gap-2 text-[#1B365D]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+            </svg>
+            <span class="text-xs sm:text-sm font-semibold">음성 파일 선택 (.m4a, .mp3, .wav, .ogg, .webm)</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">브라우저 직접 전송을 위해 20MB 이하 파일을 권장합니다. 용량이 크면 녹취록(.docx)을 이용해 주세요.</p>
+        </div>
+
+        <!-- Audio Preview Player -->
+        <div id="audio-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p id="audio-file-name" class="text-xs font-bold text-slate-800 truncate"></p>
+              <p id="audio-file-size" class="text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+            <button type="button" onclick="removeAudio()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors shrink-0">삭제</button>
+          </div>
+          <audio id="audio-player" controls class="w-full h-10"></audio>
+        </div>
+      </div>
+
+      <!-- 2. Handwritten Notes / Whiteboard Photo Upload Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-[#F0F4F8] text-[#1B365D] flex items-center justify-center text-xs font-bold">2</span>
+            <h3 class="text-sm font-bold text-[#0F2537]">손글씨 메모 · 화이트보드 사진</h3>
+            <span class="text-[11px] text-slate-400 font-medium">(선택 · 다중 가능)</span>
+          </div>
+          <span id="image-count-badge" class="hidden text-[11px] font-bold text-[#1B365D] bg-[#F0F4F8] px-2 py-0.5 rounded-full">0장</span>
+        </div>
+
+        <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp,image/*" multiple class="hidden" onchange="handleImageSelect(event)" />
+        <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" onclick="document.getElementById('camera-input').click()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0F2537] hover:bg-[#1B365D] text-white text-xs font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            카메라로 바로 촬영
+          </button>
+          <button type="button" onclick="document.getElementById('image-input').click()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0F2537] text-xs font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            앨범에서 사진 선택
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400">고해상도 사진은 전송 전 브라우저에서 자동 압축(최대 1600px)되어 데이터와 토큰을 절약합니다.</p>
+
+        <!-- Image Thumbnails Grid -->
+        <div id="image-grid" class="hidden grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 pt-1"></div>
+      </div>
+
+      <!-- 3. Transcript Document / Text Input Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-[#F0F4F8] text-[#1B365D] flex items-center justify-center text-xs font-bold">3</span>
+            <h3 class="text-sm font-bold text-[#0F2537]">녹취록 문서 · 추가 텍스트 메모</h3>
+            <span class="text-[11px] text-slate-400 font-medium">(선택)</span>
+          </div>
+          <span id="char-count" class="text-xs text-slate-400">0자</span>
+        </div>
+
+        <input type="file" id="doc-file-input" accept=".docx,.txt" class="hidden" onchange="handleDocFileSelect(event)" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="document.getElementById('doc-file-input').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F0F4F8] hover:bg-slate-200 text-[#1B365D] text-xs font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+            .docx / .txt 파일 불러오기
+          </button>
+          <button type="button" onclick="toggleTranscriptArea()" id="btn-toggle-textarea" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors">
+            텍스트 직접 입력 펼치기
+          </button>
+          <span id="uploaded-doc-badge" class="hidden text-xs font-medium text-[#1B365D] bg-blue-50 px-2.5 py-1 rounded-full"></span>
+        </div>
+
+        <div id="transcript-area-wrapper" class="hidden space-y-2 pt-1">
+          <textarea id="transcript-input" rows="7" oninput="updateCharCount()" placeholder="삼성 노트 녹취록 텍스트를 붙여넣거나, AI가 참고해야 할 회의 배경·참석자 메모를 자유롭게 입력하세요." class="w-full p-3 text-sm leading-relaxed bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D] resize-y"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="clearTranscript()" class="text-xs text-slate-500 hover:text-red-600 font-medium">텍스트 지우기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Preset & Optional Metadata -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <label class="block text-xs font-bold text-[#0F2537] uppercase tracking-wider">회의 유형 프리셋</label>
+          <div class="space-y-2">
+            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 has-[:checked]:border-[#1B365D] has-[:checked]:bg-[#F0F4F8]/60 transition-colors">
+              <input type="radio" name="preset" value="technical" checked class="mt-0.5 accent-[#0F2537]" />
+              <div>
+                <div class="text-xs font-bold text-slate-900">설계/기술 검토 회의</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">기술 쟁점, 설계 기준, 인터페이스 및 리스크 중심 정리</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 has-[:checked]:border-[#1B365D] has-[:checked]:bg-[#F0F4F8]/60 transition-colors">
+              <input type="radio" name="preset" value="standard" class="mt-0.5 accent-[#0F2537]" />
+              <div>
+                <div class="text-xs font-bold text-slate-900">일반 실무 회의</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">안건별 논의, 결정사항, Action Item을 균형 있게 정리</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 has-[:checked]:border-[#1B365D] has-[:checked]:bg-[#F0F4F8]/60 transition-colors">
+              <input type="radio" name="preset" value="executive" class="mt-0.5 accent-[#0F2537]" />
+              <div>
+                <div class="text-xs font-bold text-slate-900">임원 보고용 1페이지 요약</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">배경 설명을 최소화하고 핵심 결론과 의사결정 위주 압축</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold text-[#0F2537] uppercase tracking-wider">기본 정보 (선택 입력)</label>
+            <span class="text-[11px] text-slate-400">비워두면 AI가 자동 추출합니다</span>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label for="meta-title" class="block text-xs font-medium text-slate-600 mb-1">회의명</label>
+              <input id="meta-title" type="text" placeholder="예: 가덕도 신공항 실시설계 평면배치 검토 회의" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="meta-datetime" class="block text-xs font-medium text-slate-600 mb-1">일시 / 장소</label>
+                <input id="meta-datetime" type="text" placeholder="예: 2026-12-11 15:00 / 합사 회의실" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+              </div>
+              <div>
+                <label for="meta-attendees" class="block text-xs font-medium text-slate-600 mb-1">참석자</label>
+                <input id="meta-attendees" type="text" placeholder="예: 공단 처장, 팀장, 설계사 정전무 외" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prominent Generate CTA -->
+      <div class="pt-1">
+        <button id="btn-generate" type="button" onclick="generateMinutes()" class="w-full py-4 rounded-xl bg-[#0F2537] hover:bg-[#1B365D] active:scale-[0.99] text-white text-sm sm:text-base font-bold shadow-md transition-all flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          종합 회의록 생성하기
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 회의록 문서 (Formal A4 Report) ==================== -->
+    <section id="tab-document" class="tab-panel hidden space-y-4">
+      <!-- Top Action Toolbar (Hidden on Print) -->
+      <div class="no-print bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <svg class="w-4 h-4 text-[#1B365D]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+          <span>모든 항목을 터치하여 직접 수정할 수 있습니다.</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button type="button" onclick="saveCurrentToArchive()" class="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+            보관함 저장
+          </button>
+          <button type="button" onclick="copyAsMarkdown()" class="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+            텍스트 복사
+          </button>
+          <button type="button" onclick="window.print()" class="w-full sm:w-auto px-3.5 py-2 rounded-lg bg-[#0F2537] hover:bg-[#1B365D] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+            A4 PDF / 인쇄
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="doc-empty-state" class="no-print bg-white border border-slate-200 rounded-xl p-10 text-center">
+        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+        </div>
+        <p class="text-sm font-semibold text-slate-700">생성된 회의록 문서가 없습니다</p>
+        <p class="text-xs text-slate-500 mt-1">'새 회의록' 탭에서 음성·메모·녹취록을 올려 문서를 생성하거나 보관함에서 불러오세요.</p>
+        <button type="button" onclick="switchTab('create')" class="mt-4 px-4 py-2 rounded-lg bg-[#0F2537] text-white text-xs font-semibold">새 회의록 작성하기</button>
+      </div>
+
+      <!-- Formal A4 Report Document (No Emojis Inside) -->
+      <article id="doc-paper" class="hidden a4-paper rounded-xl p-6 sm:p-10 space-y-6">
+        <div class="border-b-2 border-[#0F2537] pb-3">
+          <div class="flex items-center justify-between text-[11px] font-bold text-[#1B365D] tracking-widest uppercase mb-1">
+            <span>MEETING MINUTES</span>
+            <span id="doc-preset-badge" class="font-semibold text-slate-500">설계/기술 검토 회의</span>
+          </div>
+          <h1 id="doc-title" contenteditable="true" class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug"></h1>
+        </div>
+
+        <!-- 1. 회의 개요 -->
+        <section class="space-y-2">
+          <h2 class="text-sm font-bold text-[#0F2537] border-b border-slate-200 pb-1">1. 회의 개요</h2>
+          <table class="w-full border-collapse text-xs sm:text-sm">
+            <tbody>
+              <tr>
+                <th class="w-24 sm:w-32 bg-slate-50 text-[#1B365D] font-semibold border border-slate-300 px-3 py-2 text-left">회의명</th>
+                <td id="doc-meta-title" contenteditable="true" class="border border-slate-300 px-3 py-2 text-slate-800"></td>
+              </tr>
+              <tr>
+                <th class="bg-slate-50 text-[#1B365D] font-semibold border border-slate-300 px-3 py-2 text-left">일시 / 장소</th>
+                <td id="doc-meta-datetime" contenteditable="true" class="border border-slate-300 px-3 py-2 text-slate-800"></td>
+              </tr>
+              <tr>
+                <th class="bg-slate-50 text-[#1B365D] font-semibold border border-slate-300 px-3 py-2 text-left">참석자</th>
+                <td id="doc-meta-attendees" contenteditable="true" class="border border-slate-300 px-3 py-2 text-slate-800"></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- 2. 핵심 요약 -->
+        <section class="space-y-2">
+          <h2 class="text-sm font-bold text-[#0F2537] border-b border-slate-200 pb-1">2. 핵심 요약</h2>
+          <div class="bg-[#F8FAFC] border border-slate-200 border-l-4 border-l-[#0F2537] rounded-r-lg p-3.5">
+            <ul id="doc-summary-list" class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 leading-relaxed"></ul>
+          </div>
+        </section>
+
+        <!-- 3. 안건별 주요 논의 및 결정사항 -->
+        <section class="space-y-3">
+          <h2 class="text-sm font-bold text-[#0F2537] border-b border-slate-200 pb-1">3. 안건별 주요 논의 및 결정사항</h2>
+          <div id="doc-agendas-container" class="space-y-4"></div>
+        </section>
+
+        <!-- 4. 향후 조치 계획 (Action Items) -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+            <h2 class="text-sm font-bold text-[#0F2537]">4. 향후 조치 계획 (Action Items)</h2>
+            <button type="button" onclick="addActionRow()" class="no-print inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F0F4F8] hover:bg-slate-200 text-[#1B365D] text-[11px] font-semibold transition-colors">
+              + 행 추가
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-[#0F2537] text-white">
+                  <th class="border border-[#0F2537] px-2 py-2 text-center w-10">번호</th>
+                  <th class="border border-[#0F2537] px-2.5 py-2 text-left">조치 내용 (할 일)</th>
+                  <th class="border border-[#0F2537] px-2.5 py-2 text-left w-28">담당자</th>
+                  <th class="border border-[#0F2537] px-2.5 py-2 text-center w-24">기한</th>
+                  <th class="border border-[#0F2537] px-2.5 py-2 text-left w-32">비고</th>
+                  <th class="no-print border border-[#0F2537] px-1.5 py-2 text-center w-9">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="doc-actions-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. 미결 및 추후 논의 사항 -->
+        <section class="space-y-2">
+          <h2 class="text-sm font-bold text-[#0F2537] border-b border-slate-200 pb-1">5. 미결 및 추후 논의 사항</h2>
+          <ul id="doc-pending-list" class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 leading-relaxed"></ul>
+        </section>
+
+        <!-- 6. 손글씨 메모 핵심 반영 사항 (Shown when present) -->
+        <section id="doc-handwritten-section" class="hidden space-y-2">
+          <h2 class="text-sm font-bold text-[#0F2537] border-b border-slate-200 pb-1">6. 손글씨 메모 핵심 반영 사항</h2>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+            <ul id="doc-handwritten-list" class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 leading-relaxed"></ul>
+          </div>
+        </section>
+      </article>
+    </section>
+
+    <!-- ==================== TAB 3: 보관함 ==================== -->
+    <section id="tab-archive" class="tab-panel hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-[#0F2537]">회의록 보관함</h2>
+          <p class="text-xs text-slate-500 mt-0.5">이 기기의 브라우저(로컬 저장소)에 안전하게 저장된 회의록 목록입니다.</p>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input id="archive-search" type="text" oninput="renderArchiveList()" placeholder="회의명 또는 내용 검색..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1B365D]" />
+        </div>
+      </div>
+
+      <div id="archive-list" class="grid grid-cols-1 gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 4: 설정 ==================== -->
+    <section id="tab-settings" class="tab-panel hidden space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-[#0F2537]">환경 설정</h2>
+        <p class="text-xs text-slate-500 mt-0.5">API 키, AI 모델, 전문 용어 교정 사전 및 로컬 보안 마스킹 규칙을 관리합니다.</p>
+      </div>
+
+      <!-- 1. Gemini API Key & Model Selector -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-[#0F2537]">Gemini API 연결 설정</h3>
+          <p class="text-xs text-slate-500 mt-0.5">GitHub Pages 등 외부 호스팅에서 개인 앱으로 사용할 때 본인의 Gemini API 키를 입력하세요. (브라우저 로컬에만 저장됨)</p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="api-key-input" class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key</label>
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input id="api-key-input" type="password" placeholder="AIzaSy... (미리보기 환경에서는 비워두어도 동작합니다)" class="w-full px-3 py-2.5 pr-16 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+                <button type="button" onclick="toggleApiKeyVisibility()" id="btn-toggle-key" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-500 hover:text-[#0F2537]">보기</button>
+              </div>
+              <button type="button" onclick="saveApiSettings()" class="px-4 py-2 rounded-lg bg-[#0F2537] hover:bg-[#1B365D] text-white text-xs font-semibold transition-colors shrink-0">저장</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="model-select" class="block text-xs font-semibold text-slate-700 mb-1">AI 모델 선택</label>
+              <select id="model-select" onchange="handleModelSelectChange()" class="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]">
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview (기본 · 빠름/멀티모달)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash (안정적 · 멀티모달 추천)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (고성능 · 복잡한 기술회의)</option>
+                <option value="custom">직접 입력 (최신 모델명 입력)</option>
+              </select>
+            </div>
+            <div id="custom-model-wrapper" class="hidden">
+              <label for="custom-model-input" class="block text-xs font-semibold text-slate-700 mb-1">사용자 지정 모델명</label>
+              <input id="custom-model-input" type="text" placeholder="예: gemini-3.5-flash-lite" onchange="saveApiSettings()" class="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 전문 용어 사전 (Glossary) -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-[#0F2537]">전문 용어 사전 (STT 오타 교정)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">음성 인식 시 자주 틀리는 단어를 등록하면 AI가 회의록 작성 시 정확한 용어로 자동 교정합니다.</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="glossary-wrong" type="text" placeholder="오인식 단어 (예: 이마스)" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+          <input id="glossary-correct" type="text" placeholder="정확한 용어 (예: EMAS)" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+          <button type="button" onclick="addGlossaryItem()" class="px-4 py-2 rounded-lg bg-[#0F2537] hover:bg-[#1B365D] text-white text-xs font-semibold transition-colors">추가</button>
+        </div>
+
+        <div id="glossary-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden"></div>
+      </div>
+
+      <!-- 3. 로컬 민감어 마스킹 -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F2537]">로컬 민감어 보안 마스킹</h3>
+            <p class="text-xs text-slate-500 mt-0.5">활성화하면 AI 전송 전 브라우저에서 민감 단어를 대체어로 치환하고, 결과 수신 후 원본 단어로 자동 복원합니다.</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="masking-toggle" class="sr-only peer" onchange="toggleMasking()" />
+            <div class="w-10 h-5 bg-slate-200 rounded-full peer peer-checked:bg-[#0F2537] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="mask-original" type="text" placeholder="원본 민감어 (예: 가덕도 신공항)" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+          <input id="mask-alias" type="text" placeholder="대체어 (예: 사업A)" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#1B365D]" />
+          <button type="button" onclick="addMaskItem()" class="px-4 py-2 rounded-lg bg-[#0F2537] hover:bg-[#1B365D] text-white text-xs font-semibold transition-colors">추가</button>
+        </div>
+
+        <div id="mask-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile / Tablet Portrait Bottom Tab Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 pb-safe shadow-[0_-1px_6px_rgba(0,0,0,0.04)]" aria-label="하단 탭 메뉴">
+    <div class="grid grid-cols-4 h-16">
+      <button onclick="switchTab('create')" data-nav-mobile="create" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+        <span>새 회의록</span>
+      </button>
+      <button onclick="switchTab('document')" data-nav-mobile="document" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+        <span>회의록 문서</span>
+      </button>
+      <button onclick="switchTab('archive')" data-nav-mobile="archive" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+        <span>보관함</span>
+      </button>
+      <button onclick="switchTab('settings')" data-nav-mobile="settings" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+        <span>설정</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Step-by-step Progress Loading Overlay -->
+  <div id="loading-overlay" class="no-print hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 max-w-xs w-full space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 border-[3px] border-slate-200 border-t-[#0F2537] rounded-full animate-spin shrink-0"></div>
+        <div>
+          <h3 class="text-sm font-bold text-[#0F2537]">종합 회의록 생성 중</h3>
+          <p id="loading-step-text" class="text-xs text-slate-500 mt-0.5">준비 중...</p>
+        </div>
+      </div>
+      <div class="space-y-1.5 text-[11px]">
+        <div id="step-1" class="flex items-center gap-2 text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span> 1. 파일 인코딩 및 이미지 최적화
+        </div>
+        <div id="step-2" class="flex items-center gap-2 text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span> 2. 민감어 보안 마스킹 처리
+        </div>
+        <div id="step-3" class="flex items-center gap-2 text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span> 3. AI 멀티모달 종합 분석
+        </div>
+        <div id="step-4" class="flex items-center gap-2 text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span> 4. 실무 보고서 구성 완료
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 p-5 max-w-xs w-full space-y-4">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-sm font-bold text-slate-900">삭제 확인</h3>
+        <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+        <button id="confirm-ok-btn" type="button" class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-lg bg-[#0F2537] text-white text-xs font-medium shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- Hidden Canvas for Image Compression -->
+  <canvas id="compress-canvas" class="hidden"></canvas>
+
+  <script>
+    // =========================================================================
+    // 1. State & Storage Keys
+    // =========================================================================
+    const STORAGE_KEYS = {
+      ARCHIVE: 'ai_minutes_pro_archive_v1',
+      GLOSSARY: 'ai_minutes_pro_glossary_v1',
+      MASKING: 'ai_minutes_pro_masking_v1',
+      API_CFG: 'ai_minutes_pro_api_v1'
+    };
+
+    const PRESET_LABELS = {
+      technical: '설계/기술 검토 회의',
+      standard: '일반 실무 회의',
+      executive: '임원 보고용 1페이지 요약'
+    };
+
+    const DEFAULT_GLOSSARY = [
+      { wrong: '이마스', correct: 'EMAS' },
+      { wrong: '저평괴류장', correct: '접현계류장' },
+      { wrong: '지세이도로', correct: 'GSE 도로' },
+      { wrong: '레사', correct: 'RESA' },
+      { wrong: '에이에스알', correct: 'ASR' },
+      { wrong: '티디더블유알', correct: 'TDWR' }
+    ];
+
+    const DEFAULT_MASKING = {
+      enabled: false,
+      rules: [{ original: '가덕도 신공항', alias: '사업A' }]
+    };
+
+    const DEFAULT_API_CFG = {
+      apiKey: '',
+      model: 'gemini-3-flash-preview',
+      customModel: ''
+    };
+
+    // In-memory multimodal inputs
+    let uploadedAudio = null; // { name, size, mimeType, base64, objectUrl }
+    let uploadedImages = [];  // [{ id, name, mimeType, base64, dataUrl }]
+    let currentDoc = null;
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 2. Initialization & PWA Service Worker Registration
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initStorageDefaults();
+      loadApiSettingsUI();
+      switchTab('create');
+      renderGlossary();
+      renderMasking();
+      renderArchiveList();
+      updateHeaderMaskBadge();
+      registerServiceWorkerGracefully();
+    });
+
+    function initStorageDefaults() {
+      if (!localStorage.getItem(STORAGE_KEYS.GLOSSARY)) {
+        localStorage.setItem(STORAGE_KEYS.GLOSSARY, JSON.stringify(DEFAULT_GLOSSARY));
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.MASKING)) {
+        localStorage.setItem(STORAGE_KEYS.MASKING, JSON.stringify(DEFAULT_MASKING));
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.ARCHIVE)) {
+        localStorage.setItem(STORAGE_KEYS.ARCHIVE, JSON.stringify([]));
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.API_CFG)) {
+        localStorage.setItem(STORAGE_KEYS.API_CFG, JSON.stringify(DEFAULT_API_CFG));
+      }
+    }
+
+    function registerServiceWorkerGracefully() {
+      try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {
+            // Silently ignore if sw.js is not present (e.g., in Canvas preview)
+          });
+        }
+      } catch (e) {
+        // Safe fallback
+      }
+    }
+
+    // =========================================================================
+    // 3. Navigation & UI Helpers
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+        const active = btn.dataset.nav === tabName;
+        btn.className = active
+          ? 'nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 bg-white/15 text-white'
+          : 'nav-btn-desktop px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/10';
+      });
+
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const active = btn.dataset.navMobile === tabName;
+        btn.className = active
+          ? 'nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-[#0F2537]'
+          : 'nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-400';
+      });
+
+      if (tabName === 'archive') renderArchiveList();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      inner.textContent = message;
+      inner.className = isError
+        ? 'px-4 py-2.5 rounded-lg bg-red-600 text-white text-xs font-medium shadow-lg whitespace-nowrap'
+        : 'px-4 py-2.5 rounded-lg bg-[#0F2537] text-white text-xs font-medium shadow-lg whitespace-nowrap';
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      };
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function setLoadingStep(stepNum, message) {
+      document.getElementById('loading-step-text').textContent = message;
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`step-${i}`);
+        const dot = el.querySelector('span');
+        if (i < stepNum) {
+          el.className = 'flex items-center gap-2 text-emerald-700 font-medium';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        } else if (i === stepNum) {
+          el.className = 'flex items-center gap-2 text-[#0F2537] font-bold';
+          dot.className = 'w-2 h-2 rounded-full bg-[#0F2537] animate-pulse';
+        } else {
+          el.className = 'flex items-center gap-2 text-slate-400';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. Multimodal Input Handlers (Audio, Images + Canvas Compression, Docs)
+    // =========================================================================
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(2) + ' MB';
+    }
+
+    function guessAudioMimeType(file) {
+      if (file.type && file.type.startsWith('audio/')) return file.type;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const map = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', webm: 'audio/webm' };
+      return map[ext] || 'audio/mp4';
+    }
+
+    async function handleAudioSelect(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      if (file.size > 25 * 1024 * 1024) {
+        showToast('25MB 초과 음성 파일은 브라우저 전송이 제한될 수 있습니다. 20MB 이하를 권장합니다.', true);
+      }
+
+      try {
+        const base64 = await readFileAsBase64(file);
+        if (uploadedAudio?.objectUrl) URL.revokeObjectURL(uploadedAudio.objectUrl);
+        const objectUrl = URL.createObjectURL(file);
+
+        uploadedAudio = {
+          name: file.name,
+          size: file.size,
+          mimeType: guessAudioMimeType(file),
+          base64,
+          objectUrl
+        };
+
+        document.getElementById('audio-file-name').textContent = file.name;
+        document.getElementById('audio-file-size').textContent = `${formatFileSize(file.size)} · ${uploadedAudio.mimeType}`;
+        document.getElementById('audio-player').src = objectUrl;
+        document.getElementById('audio-upload-box').classList.add('hidden');
+        document.getElementById('audio-preview-box').classList.remove('hidden');
+        showToast('음성 파일이 추가되었습니다.');
+      } catch (err) {
+        console.error(err);
+        showToast('음성 파일을 불러오는 중 오류가 발생했습니다.', true);
+      }
+    }
+
+    function removeAudio() {
+      if (uploadedAudio?.objectUrl) URL.revokeObjectURL(uploadedAudio.objectUrl);
+      uploadedAudio = null;
+      document.getElementById('audio-player').src = '';
+      document.getElementById('audio-preview-box').classList.add('hidden');
+      document.getElementById('audio-upload-box').classList.remove('hidden');
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          const base64 = typeof result === 'string' ? result.split(',')[1] : '';
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Compress image on hidden canvas (max 1600px) to save bandwidth & tokens
+    function compressImageFile(file, maxDim = 1600, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.getElementById('compress-canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1];
+            resolve({ mimeType: 'image/jpeg', base64, dataUrl });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageSelect(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (files.length === 0) return;
+
+      try {
+        for (const file of files) {
+          const compressed = await compressImageFile(file, 1600, 0.82);
+          uploadedImages.push({
+            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            name: file.name,
+            ...compressed
+          });
+        }
+        renderImageGrid();
+        showToast(`손글씨 사진 ${files.length}장이 최적화되어 추가되었습니다.`);
+      } catch (err) {
+        console.error(err);
+        showToast('이미지 처리 중 오류가 발생했습니다.', true);
+      }
+    }
+
+    function renderImageGrid() {
+      const grid = document.getElementById('image-grid');
+      const badge = document.getElementById('image-count-badge');
+
+      if (uploadedImages.length === 0) {
+        grid.classList.add('hidden');
+        grid.classList.remove('grid');
+        badge.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      badge.textContent = `${uploadedImages.length}장`;
+      badge.classList.remove('hidden');
+      grid.classList.remove('hidden');
+      grid.classList.add('grid');
+
+      grid.innerHTML = uploadedImages.map(img => `
+        <div class="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+          <img src="${img.dataUrl}" alt="${img.name}" class="w-full h-full object-cover" />
+          <button type="button" onclick="removeImage('${img.id}')" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-red-600 transition-colors" title="삭제">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function removeImage(id) {
+      uploadedImages = uploadedImages.filter(img => img.id !== id);
+      renderImageGrid();
+    }
+
+    async function handleDocFileSelect(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const ext = file.name.split('.').pop().toLowerCase();
+      try {
+        let extractedText = '';
+        if (ext === 'txt') {
+          extractedText = await file.text();
+        } else if (ext === 'docx') {
+          if (typeof mammoth === 'undefined') {
+            showToast('문서 변환 라이브러리 로딩 중입니다. 잠시 후 다시 시도하세요.', true);
+            return;
+          }
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await mammoth.extractRawText({ arrayBuffer });
+          extractedText = result.value;
+        } else {
+          showToast('.docx 또는 .txt 파일만 지원합니다.', true);
+          return;
+        }
+
+        document.getElementById('transcript-input').value = extractedText.trim();
+        updateCharCount();
+        openTranscriptArea();
+        const badge = document.getElementById('uploaded-doc-badge');
+        badge.textContent = file.name;
+        badge.classList.remove('hidden');
+        showToast('녹취록 텍스트를 추출했습니다.');
+      } catch (err) {
+        console.error(err);
+        showToast('문서 파일을 읽는 중 오류가 발생했습니다.', true);
+      }
+    }
+
+    function toggleTranscriptArea() {
+      const wrapper = document.getElementById('transcript-area-wrapper');
+      const btn = document.getElementById('btn-toggle-textarea');
+      const isHidden = wrapper.classList.contains('hidden');
+      if (isHidden) {
+        wrapper.classList.remove('hidden');
+        btn.textContent = '텍스트 입력 접기';
+      } else {
+        wrapper.classList.add('hidden');
+        btn.textContent = '텍스트 직접 입력 펼치기';
+      }
+    }
+
+    function openTranscriptArea() {
+      document.getElementById('transcript-area-wrapper').classList.remove('hidden');
+      document.getElementById('btn-toggle-textarea').textContent = '텍스트 입력 접기';
+    }
+
+    function updateCharCount() {
+      const len = document.getElementById('transcript-input').value.length;
+      document.getElementById('char-count').textContent = `${len.toLocaleString()}자`;
+    }
+
+    function clearTranscript() {
+      document.getElementById('transcript-input').value = '';
+      document.getElementById('uploaded-doc-badge').classList.add('hidden');
+      updateCharCount();
+    }
+
+    // Sample Data Loader (includes synthetic handwritten note image on canvas!)
+    function loadSampleData() {
+      const sampleText = `발화자 1 (00:05)
+타 공종 설계 착수를 위해 늦어도 1월 중순까지 평면배치를 확정해야 합니다. 활주로, 유도로, 저평괴류장 배치 같은 크리티컬 패스 항목을 우선 협의하고 다음 주까지 보고서 목차와 일정표를 공유하겠습니다.
+
+발화자 2 (01:20)
+제방빙 계류장과 런업장, 소방훈련장은 해상공항 특성상 부지 가치가 높으므로 필요성을 재검토해야 합니다. 제방빙 계류장은 김해공항 사례상 제빙 수요가 적어 다목적 주기장 겸용안이 합리적입니다. 해외 단일 활주로 공항 사례 조사 후 전문가 자문을 거쳐 확정합시다.
+
+발화자 3 (02:40)
+항만 측 호안 폭이 93m에서 73m로 20m 축소되면서 에어사이드 가용 폭이 20m 늘어났습니다. 이 구간을 택시웨이로 볼지 택시레인으로 볼지에 따라 PK4 관제탑 간섭 여부가 달라지므로, 다음 주 PK4-1 협의 전에 ICAO 규정 비교 검토서를 제출하겠습니다. 9번 이마스(EMAS)는 베이스 설치까지 반영해 협의하고, 지세이도로 전기차 충전소 위치도 전기 파트와 확정하겠습니다.`;
+
+      document.getElementById('transcript-input').value = sampleText;
+      document.getElementById('meta-title').value = '가덕도 신공항 실시설계 평면배치 및 주요 쟁점 검토 회의';
+      document.getElementById('meta-datetime').value = '2026-12-11 15:00 / 합사 회의실';
+      document.getElementById('meta-attendees').value = '공단 오기석 처장, 임종수 팀장, 설계사 정전무, 방상무';
+      updateCharCount();
+      openTranscriptArea();
+
+      // Generate a sample handwritten note image on canvas
+      const canvas = document.getElementById('compress-canvas');
+      canvas.width = 800;
+      canvas.height = 500;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFDF5';
+      ctx.fillRect(0, 0, 800, 500);
+      ctx.strokeStyle = '#E2E8F0';
+      for (let y = 60; y < 480; y += 45) {
+        ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(770, y); ctx.stroke();
+      }
+      ctx.fillStyle = '#0F2537';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('[현장 메모] 평면배치 핵심 체크사항', 45, 50);
+      ctx.font = '22px sans-serif';
+      ctx.fillStyle = '#1E293B';
+      ctx.fillText('★ 평면배치 확정 목표: 1월 15일(목) 엄수!', 50, 130);
+      ctx.fillText('- 항만 호안 20m 축소 -> F급 여유폭 확보 우선 검토', 50, 190);
+      ctx.fillText('- PK4-1(여객터미널) 협의: 다음 주 화요일 10:00', 50, 250);
+      ctx.fillText('- ASR 레이더 위치 변경: 공단 안전팀 사전 확인 필수', 50, 310);
+      ctx.fillStyle = '#B91C1C';
+      ctx.fillText('※ 담당자 확인: 토공 사토량 검토 -> 박부장님', 50, 385);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      uploadedImages = [{
+        id: 'img_sample_1',
+        name: '현장_손글씨_메모_샘플.jpg',
+        mimeType: 'image/jpeg',
+        base64: dataUrl.split(',')[1],
+        dataUrl
+      }];
+      renderImageGrid();
+      showToast('샘플 녹취록과 현장 메모 이미지를 불러왔습니다.');
+    }
+
+    // =========================================================================
+    // 5. Gemini API Multimodal Integration
+    // =========================================================================
+    function getApiConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.API_CFG)) || DEFAULT_API_CFG;
+      } catch { return DEFAULT_API_CFG; }
+    }
+
+    function getActiveModelName() {
+      const cfg = getApiConfig();
+      if (cfg.model === 'custom' && cfg.customModel?.trim()) {
+        return cfg.customModel.trim();
+      }
+      return cfg.model || 'gemini-3-flash-preview';
+    }
+
+    function getGlossary() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.GLOSSARY)) || []; }
+      catch { return []; }
+    }
+
+    function getMaskingConfig() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.MASKING)) || DEFAULT_MASKING; }
+      catch { return DEFAULT_MASKING; }
+    }
+
+    function applyMaskingToText(text, rules) {
+      let masked = text;
+      const activeRules = rules.filter(r => r.original && r.alias).sort((a, b) => b.original.length - a.original.length);
+      for (const rule of activeRules) {
+        masked = masked.split(rule.original).join(rule.alias);
+      }
+      return masked;
+    }
+
+    function restoreMaskingInObject(obj, rules) {
+      const activeRules = rules.filter(r => r.original && r.alias).sort((a, b) => b.alias.length - a.alias.length);
+      const restoreStr = (str) => {
+        if (typeof str !== 'string') return str;
+        let res = str;
+        for (const rule of activeRules) {
+          res = res.split(rule.alias).join(rule.original);
+        }
+        return res;
+      };
+      const walk = (val) => {
+        if (typeof val === 'string') return restoreStr(val);
+        if (Array.isArray(val)) return val.map(walk);
+        if (val && typeof val === 'object') {
+          const out = {};
+          for (const k of Object.keys(val)) out[k] = walk(val[k]);
+          return out;
+        }
+        return val;
+      };
+      return walk(obj);
+    }
+
+    async function fetchGeminiWithBackoff(payload, maxRetries = 5) {
+      const cfg = getApiConfig();
+      const apiKey = (cfg.apiKey || '').trim();
+      const model = getActiveModelName();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      let delay = 1000;
+
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (response.ok) return await response.json();
+
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt < maxRetries - 1) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData?.error?.message || `API 오류 (${response.status})`);
+        } catch (err) {
+          if (attempt < maxRetries - 1) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    async function generateMinutes() {
+      const rawTranscript = document.getElementById('transcript-input').value.trim();
+      if (!rawTranscript && !uploadedAudio && uploadedImages.length === 0) {
+        showToast('음성 파일, 손글씨 사진, 또는 녹취록 중 하나 이상을 입력해 주세요.', true);
+        return;
+      }
+
+      const overlay = document.getElementById('loading-overlay');
+      overlay.classList.remove('hidden');
+
+      try {
+        // Step 1: Encoding
+        setLoadingStep(1, '첨부 파일과 텍스트를 준비하고 있습니다...');
+        await new Promise(r => setTimeout(r, 250));
+
+        const preset = document.querySelector('input[name="preset"]:checked')?.value || 'technical';
+        const userTitle = document.getElementById('meta-title').value.trim();
+        const userDatetime = document.getElementById('meta-datetime').value.trim();
+        const userAttendees = document.getElementById('meta-attendees').value.trim();
+
+        const glossary = getGlossary();
+        const masking = getMaskingConfig();
+
+        // Step 2: Masking
+        setLoadingStep(2, masking.enabled ? '민감어 로컬 보안 마스킹 적용 중...' : '보안 설정 확인 완료...');
+        let textToSend = rawTranscript;
+        let maskedTitle = userTitle;
+        let maskedDatetime = userDatetime;
+        let maskedAttendees = userAttendees;
+
+        if (masking.enabled && masking.rules.length > 0) {
+          textToSend = applyMaskingToText(textToSend, masking.rules);
+          maskedTitle = applyMaskingToText(maskedTitle, masking.rules);
+          maskedDatetime = applyMaskingToText(maskedDatetime, masking.rules);
+          maskedAttendees = applyMaskingToText(maskedAttendees, masking.rules);
+        }
+
+        const glossaryInstruction = glossary.length > 0
+          ? `\n[전문 용어 교정 사전 - 반드시 아래 규칙에 따라 STT 오타를 교정하세요]\n` +
+            glossary.map(g => `- "${g.wrong}" -> "${g.correct}"`).join('\n')
+          : '';
+
+        let presetInstruction = '';
+        if (preset === 'technical') {
+          presetInstruction = '설계·기술 검토 회의 관점에서 기술적 쟁점, 설계 기준, 타 공종 인터페이스, 리스크 및 대책을 명확히 부각하여 정리하세요.';
+        } else if (preset === 'executive') {
+          presetInstruction = '임원 보고용 1페이지 요약본으로 배경 설명을 최소화하고 핵심 결론, 의사결정 사항, 주요 리스크 위주로 매우 간결하게 압축하세요.';
+        } else {
+          presetInstruction = '임원 보고 및 팀 내 공유에 바로 사용할 수 있는 일반 실무 회의록으로 안건별 논의와 결정사항, 조치 계획을 균형 있게 정리하세요.';
+        }
+
+        const systemPrompt = `당신은 10년 차 이상의 실무 기획 및 회의록 작성 전문가입니다.
+제공되는 모든 멀티모달 자료(녹취록 텍스트, 음성 녹음 파일, 손글씨 메모/화이트보드 사진)를 종합 교차 분석하여 깔끔한 공식 실무 회의록 JSON을 생성하세요.
+
+[작성 원칙]
+1. 구어체, 추임새, 중복 발언, 잡담은 제거하고 간결한 개조식(명사형 종결, 예: ~함, ~예정, ~검토)으로 작성하세요. 이모지는 절대 사용하지 마세요.
+2. 음성 녹음/녹취록과 손글씨 메모 사진을 교차 검증하세요. 손글씨 메모에 적힌 핵심 수치, 별표/밑줄 강조 사항, 참석자 이름, 기한, 도식 내용을 놓치지 말고 본문과 handwrittenHighlights 항목에 정확히 반영하세요.
+3. STT 오타나 어색한 전문 용어는 문맥, 손글씨 메모, 전문 용어 사전을 참고해 자연스럽게 교정하세요.
+4. 자료에 없는 내용은 추측하지 말고 불명확한 일시/장소/참석자는 "[기입 필요]", 불명확한 담당자/기한/수치는 "[확인 필요]"로 표시하세요.
+5. ${presetInstruction}${glossaryInstruction}`;
+
+        const parts = [];
+        parts.push({
+          text: `[사용자 입력 기본 정보 (값이 있으면 우선 반영)]
+- 회의명: ${maskedTitle || '(자료 기반으로 적절한 제목 생성)'}
+- 일시/장소: ${maskedDatetime || '(언급 없으면 [기입 필요])'}
+- 참석자: ${maskedAttendees || '(언급된 이름/직급 정리, 없으면 [기입 필요])'}
+
+[제공된 자료 현황]
+- 음성 파일: ${uploadedAudio ? uploadedAudio.name : '없음'}
+- 손글씨 메모 사진: ${uploadedImages.length}장
+- 녹취록/텍스트 메모: ${textToSend ? '있음' : '없음'}
+
+[녹취록 및 텍스트 메모]
+${textToSend || '(첨부된 음성 파일 및 손글씨 사진을 분석하여 작성)'}`
+        });
+
+        if (uploadedAudio && uploadedAudio.base64) {
+          parts.push({
+            inlineData: {
+              mimeType: uploadedAudio.mimeType,
+              data: uploadedAudio.base64
+            }
+          });
+        }
+
+        for (const img of uploadedImages) {
+          parts.push({
+            inlineData: {
+              mimeType: img.mimeType,
+              data: img.base64
+            }
+          });
+        }
+
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                dateLocation: { type: "STRING" },
+                attendees: { type: "STRING" },
+                summary: { type: "ARRAY", items: { type: "STRING" } },
+                agendaItems: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      title: { type: "STRING" },
+                      discussions: { type: "ARRAY", items: { type: "STRING" } },
+                      decisions: { type: "ARRAY", items: { type: "STRING" } }
+                    },
+                    required: ["title", "discussions", "decisions"]
+                  }
+                },
+                actionItems: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      task: { type: "STRING" },
+                      owner: { type: "STRING" },
+                      deadline: { type: "STRING" },
+                      note: { type: "STRING" }
+                    },
+                    required: ["task", "owner", "deadline", "note"]
+                  }
+                },
+                pendingIssues: { type: "ARRAY", items: { type: "STRING" } },
+                handwrittenHighlights: { type: "ARRAY", items: { type: "STRING" } }
+              },
+              required: ["title", "dateLocation", "attendees", "summary", "agendaItems", "actionItems", "pendingIssues", "handwrittenHighlights"]
+            }
+          }
+        };
+
+        // Step 3: AI Analysis
+        setLoadingStep(3, `AI(${getActiveModelName()})가 자료를 종합 분석 중입니다...`);
+        const result = await fetchGeminiWithBackoff(payload);
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawJson) throw new Error('AI 응답이 비어 있습니다.');
+
+        // Step 4: Build Report
+        setLoadingStep(4, '공식 A4 회의록 보고서를 구성하고 있습니다...');
+        let parsed = JSON.parse(rawJson);
+
+        if (masking.enabled && masking.rules.length > 0) {
+          parsed = restoreMaskingInObject(parsed, masking.rules);
+        }
+
+        currentDoc = {
+          id: 'doc_' + Date.now(),
+          preset,
+          createdAt: new Date().toISOString(),
+          ...parsed
+        };
+
+        renderDocument(currentDoc);
+        switchTab('document');
+        showToast('종합 회의록이 생성되었습니다.');
+      } catch (err) {
+        console.error(err);
+        showToast(`생성 실패: ${err.message}`, true);
+      } finally {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. Document Rendering & Inline Editing
+    // =========================================================================
+    function formatTags(text) {
+      const escaped = String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped.replace(/(\[(?:기입 필요|확인 필요)\])/g, '<span class="tag-highlight">$1</span>');
+    }
+
+    function renderDocument(doc) {
+      document.getElementById('doc-empty-state').classList.add('hidden');
+      document.getElementById('doc-paper').classList.remove('hidden');
+
+      document.getElementById('doc-preset-badge').textContent = PRESET_LABELS[doc.preset] || PRESET_LABELS.standard;
+      document.getElementById('doc-title').innerHTML = formatTags(doc.title);
+      document.getElementById('doc-meta-title').innerHTML = formatTags(doc.title);
+      document.getElementById('doc-meta-datetime').innerHTML = formatTags(doc.dateLocation);
+      document.getElementById('doc-meta-attendees').innerHTML = formatTags(doc.attendees);
+
+      // Summary (up to 3 points)
+      document.getElementById('doc-summary-list').innerHTML = (doc.summary || []).slice(0, 3).map(item =>
+        `<li contenteditable="true">${formatTags(item)}</li>`
+      ).join('');
+
+      // Agendas
+      document.getElementById('doc-agendas-container').innerHTML = (doc.agendaItems || []).map((ag, idx) => `
+        <div class="agenda-block space-y-2">
+          <h3 contenteditable="true" class="text-xs sm:text-sm font-bold text-slate-900 pl-2.5 border-l-[3px] border-[#1B365D]">
+            안건 ${idx + 1}. ${formatTags(ag.title)}
+          </h3>
+          <div class="pl-3 space-y-1.5 text-xs sm:text-sm text-slate-800">
+            <div>
+              <span class="font-bold text-[#1B365D]">주요 논의</span>
+              <ul class="list-disc pl-5 mt-1 space-y-1">
+                ${(ag.discussions || []).map(d => `<li contenteditable="true">${formatTags(d)}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="pt-1">
+              <span class="font-bold text-[#1B365D]">결정사항</span>
+              <ul class="list-disc pl-5 mt-1 space-y-1">
+                ${(ag.decisions && ag.decisions.length > 0 ? ag.decisions : ['추가 검토 필요']).map(d => `<li contenteditable="true">${formatTags(d)}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Action Items
+      const tbody = document.getElementById('doc-actions-tbody');
+      tbody.innerHTML = '';
+      const actions = doc.actionItems && doc.actionItems.length > 0
+        ? doc.actionItems
+        : [{ task: '[확인 필요]', owner: '[확인 필요]', deadline: '[확인 필요]', note: '' }];
+      actions.forEach(item => appendActionRowElement(item));
+
+      // Pending Issues
+      const pendings = doc.pendingIssues && doc.pendingIssues.length > 0 ? doc.pendingIssues : ['특이사항 없음'];
+      document.getElementById('doc-pending-list').innerHTML = pendings.map(item =>
+        `<li contenteditable="true">${formatTags(item)}</li>`
+      ).join('');
+
+      // Handwritten Highlights
+      const hwSection = document.getElementById('doc-handwritten-section');
+      const hwList = document.getElementById('doc-handwritten-list');
+      if (doc.handwrittenHighlights && doc.handwrittenHighlights.length > 0) {
+        hwSection.classList.remove('hidden');
+        hwList.innerHTML = doc.handwrittenHighlights.map(item =>
+          `<li contenteditable="true">${formatTags(item)}</li>`
+        ).join('');
+      } else {
+        hwSection.classList.add('hidden');
+        hwList.innerHTML = '';
+      }
+    }
+
+    function appendActionRowElement(item = { task: '', owner: '[확인 필요]', deadline: '[확인 필요]', note: '' }) {
+      const tbody = document.getElementById('doc-actions-tbody');
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-slate-50/60';
+      tr.innerHTML = `
+        <td class="action-num border border-slate-300 px-2 py-2 text-center font-semibold text-[#0F2537]"></td>
+        <td contenteditable="true" class="border border-slate-300 px-2.5 py-2 text-slate-800">${formatTags(item.task)}</td>
+        <td contenteditable="true" class="border border-slate-300 px-2.5 py-2 text-slate-800">${formatTags(item.owner)}</td>
+        <td contenteditable="true" class="border border-slate-300 px-2.5 py-2 text-center text-slate-800">${formatTags(item.deadline)}</td>
+        <td contenteditable="true" class="border border-slate-300 px-2.5 py-2 text-slate-600">${formatTags(item.note)}</td>
+        <td class="no-print border border-slate-300 px-1.5 py-2 text-center">
+          <button type="button" onclick="removeActionRow(this)" class="p-1 text-slate-400 hover:text-red-600 transition-colors" title="행 삭제">
+            <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+      renumberActionRows();
+    }
+
+    function addActionRow() {
+      appendActionRowElement({ task: '조치 내용 입력', owner: '[확인 필요]', deadline: '[확인 필요]', note: '' });
+    }
+
+    function removeActionRow(btn) {
+      btn.closest('tr')?.remove();
+      renumberActionRows();
+    }
+
+    function renumberActionRows() {
+      document.querySelectorAll('#doc-actions-tbody .action-num').forEach((cell, idx) => {
+        cell.textContent = idx + 1;
+      });
+    }
+
+    function scrapeDocumentFromDOM() {
+      if (!currentDoc) return null;
+
+      const title = document.getElementById('doc-meta-title').innerText.trim() || document.getElementById('doc-title').innerText.trim();
+      const dateLocation = document.getElementById('doc-meta-datetime').innerText.trim();
+      const attendees = document.getElementById('doc-meta-attendees').innerText.trim();
+
+      const summary = Array.from(document.querySelectorAll('#doc-summary-list li'))
+        .map(li => li.innerText.trim()).filter(Boolean);
+
+      const agendaItems = Array.from(document.querySelectorAll('#doc-agendas-container .agenda-block')).map(block => {
+        const rawH3 = block.querySelector('h3')?.innerText.trim() || '';
+        const cleanTitle = rawH3.replace(/^안건\s*\d+\.\s*/, '');
+        const uls = block.querySelectorAll('ul');
+        const discussions = uls[0] ? Array.from(uls[0].querySelectorAll('li')).map(li => li.innerText.trim()).filter(Boolean) : [];
+        const decisions = uls[1] ? Array.from(uls[1].querySelectorAll('li')).map(li => li.innerText.trim()).filter(Boolean) : [];
+        return { title: cleanTitle, discussions, decisions };
+      });
+
+      const actionItems = Array.from(document.querySelectorAll('#doc-actions-tbody tr')).map(tr => {
+        const tds = tr.querySelectorAll('td');
+        return {
+          task: tds[1]?.innerText.trim() || '',
+          owner: tds[2]?.innerText.trim() || '',
+          deadline: tds[3]?.innerText.trim() || '',
+          note: tds[4]?.innerText.trim() || ''
+        };
+      });
+
+      const pendingIssues = Array.from(document.querySelectorAll('#doc-pending-list li'))
+        .map(li => li.innerText.trim()).filter(Boolean);
+
+      const handwrittenHighlights = Array.from(document.querySelectorAll('#doc-handwritten-list li'))
+        .map(li => li.innerText.trim()).filter(Boolean);
+
+      return {
+        ...currentDoc,
+        title,
+        dateLocation,
+        attendees,
+        summary,
+        agendaItems,
+        actionItems,
+        pendingIssues,
+        handwrittenHighlights,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function copyAsMarkdown() {
+      const doc = scrapeDocumentFromDOM();
+      if (!doc) return;
+
+      let md = `## 1. 회의 개요\n- **회의명:** ${doc.title}\n- **일시 / 장소:** ${doc.dateLocation}\n- **참석자:** ${doc.attendees}\n\n`;
+      md += `## 2. 핵심 요약\n` + doc.summary.map(s => `- ${s}`).join('\n') + '\n\n';
+      md += `## 3. 안건별 주요 논의 및 결정사항\n`;
+      doc.agendaItems.forEach((ag, i) => {
+        md += `### 안건 ${i + 1}. ${ag.title}\n- **주요 논의:**\n` + ag.discussions.map(d => `  - ${d}`).join('\n');
+        md += `\n- **결정사항:**\n` + ag.decisions.map(d => `  - ${d}`).join('\n') + '\n\n';
+      });
+      md += `## 4. 향후 조치 계획 (Action Items)\n| 번호 | 조치 내용 | 담당자 | 기한 | 비고 |\n|---|---|---|---|---|\n`;
+      doc.actionItems.forEach((a, i) => {
+        md += `| ${i + 1} | ${a.task} | ${a.owner} | ${a.deadline} | ${a.note} |\n`;
+      });
+      md += `\n## 5. 미결 및 추후 논의 사항\n` + doc.pendingIssues.map(p => `- ${p}`).join('\n');
+      if (doc.handwrittenHighlights?.length) {
+        md += `\n\n## 6. 손글씨 메모 핵심 반영 사항\n` + doc.handwrittenHighlights.map(h => `- ${h}`).join('\n');
+      }
+
+      const ta = document.createElement('textarea');
+      ta.value = md;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('회의록 텍스트가 클립보드에 복사되었습니다.');
+      } catch {
+        showToast('복사에 실패했습니다.', true);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    // =========================================================================
+    // 7. Archive Management
+    // =========================================================================
+    function getArchive() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.ARCHIVE)) || []; }
+      catch { return []; }
+    }
+
+    function saveCurrentToArchive() {
+      const updated = scrapeDocumentFromDOM();
+      if (!updated) return;
+
+      const archive = getArchive();
+      const idx = archive.findIndex(item => item.id === updated.id);
+      if (idx >= 0) archive[idx] = updated;
+      else archive.unshift(updated);
+
+      localStorage.setItem(STORAGE_KEYS.ARCHIVE, JSON.stringify(archive));
+      currentDoc = updated;
+      showToast('보관함에 저장되었습니다.');
+    }
+
+    function renderArchiveList() {
+      const listEl = document.getElementById('archive-list');
+      const keyword = (document.getElementById('archive-search')?.value || '').trim().toLowerCase();
+      const archive = getArchive().filter(item => {
+        if (!keyword) return true;
+        return (item.title || '').toLowerCase().includes(keyword) ||
+               (item.attendees || '').toLowerCase().includes(keyword) ||
+               (item.summary || []).join(' ').toLowerCase().includes(keyword);
+      });
+
+      if (archive.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-xl p-10 text-center">
+            <p class="text-sm font-semibold text-slate-600">저장된 회의록이 없습니다</p>
+            <p class="text-xs text-slate-400 mt-1">회의록을 생성한 뒤 '보관함 저장' 버튼을 눌러 보관하세요.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = archive.map(item => {
+        const dateStr = new Date(item.updatedAt || item.createdAt).toLocaleDateString('ko-KR', {
+          year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        const presetLabel = PRESET_LABELS[item.preset] || PRESET_LABELS.standard;
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 hover:border-[#1B365D] transition-colors flex items-center justify-between gap-3">
+            <div onclick="loadFromArchive('${item.id}')" class="flex-1 min-w-0 cursor-pointer">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="px-2 py-0.5 rounded bg-[#F0F4F8] text-[#1B365D] text-[10px] font-bold">${presetLabel}</span>
+                <span class="text-[11px] text-slate-400">${dateStr}</span>
+              </div>
+              <h3 class="text-sm font-bold text-slate-900 truncate">${item.title || '제목 없음'}</h3>
+              <p class="text-xs text-slate-500 truncate mt-0.5">${item.dateLocation || ''} · ${item.attendees || ''}</p>
+            </div>
+            <button type="button" onclick="confirmDeleteArchive('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0" title="삭제">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function loadFromArchive(id) {
+      const found = getArchive().find(item => item.id === id);
+      if (!found) return;
+      currentDoc = found;
+      renderDocument(currentDoc);
+      switchTab('document');
+      showToast('보관함에서 회의록을 불러왔습니다.');
+    }
+
+    function confirmDeleteArchive(id) {
+      openConfirmModal('회의록 삭제', '선택한 회의록을 보관함에서 영구 삭제하시겠습니까?', () => {
+        const archive = getArchive().filter(item => item.id !== id);
+        localStorage.setItem(STORAGE_KEYS.ARCHIVE, JSON.stringify(archive));
+        renderArchiveList();
+        showToast('보관함에서 삭제되었습니다.');
+      });
+    }
+
+    // =========================================================================
+    // 8. Settings: API Key, Model, Glossary & Local Masking
+    // =========================================================================
+    function loadApiSettingsUI() {
+      const cfg = getApiConfig();
+      document.getElementById('api-key-input').value = cfg.apiKey || '';
+      document.getElementById('model-select').value = cfg.model || 'gemini-3-flash-preview';
+      document.getElementById('custom-model-input').value = cfg.customModel || '';
+      handleModelSelectChange(false);
+    }
+
+    function toggleApiKeyVisibility() {
+      const input = document.getElementById('api-key-input');
+      const btn = document.getElementById('btn-toggle-key');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '숨김';
+      } else {
+        input.type = 'password';
+        btn.textContent = '보기';
+      }
+    }
+
+    function handleModelSelectChange(shouldSave = true) {
+      const select = document.getElementById('model-select');
+      const customWrap = document.getElementById('custom-model-wrapper');
+      if (select.value === 'custom') {
+        customWrap.classList.remove('hidden');
+      } else {
+        customWrap.classList.add('hidden');
+      }
+      if (shouldSave) saveApiSettings();
+    }
+
+    function saveApiSettings() {
+      const cfg = {
+        apiKey: document.getElementById('api-key-input').value.trim(),
+        model: document.getElementById('model-select').value,
+        customModel: document.getElementById('custom-model-input').value.trim()
+      };
+      localStorage.setItem(STORAGE_KEYS.API_CFG, JSON.stringify(cfg));
+      showToast('API 및 모델 설정이 저장되었습니다.');
+    }
+
+    function renderGlossary() {
+      const list = getGlossary();
+      const el = document.getElementById('glossary-list');
+      if (list.length === 0) {
+        el.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">등록된 용어가 없습니다.</div>`;
+        return;
+      }
+      el.innerHTML = list.map((item, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 bg-white text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-slate-500 line-through">${item.wrong}</span>
+            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+            <span class="font-bold text-[#0F2537]">${item.correct}</span>
+          </div>
+          <button type="button" onclick="removeGlossaryItem(${idx})" class="text-slate-400 hover:text-red-600 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addGlossaryItem() {
+      const wrongEl = document.getElementById('glossary-wrong');
+      const correctEl = document.getElementById('glossary-correct');
+      const wrong = wrongEl.value.trim();
+      const correct = correctEl.value.trim();
+      if (!wrong || !correct) {
+        showToast('오인식 단어와 정확한 용어를 모두 입력하세요.', true);
+        return;
+      }
+      const list = getGlossary();
+      list.unshift({ wrong, correct });
+      localStorage.setItem(STORAGE_KEYS.GLOSSARY, JSON.stringify(list));
+      wrongEl.value = '';
+      correctEl.value = '';
+      renderGlossary();
+      showToast('전문 용어가 추가되었습니다.');
+    }
+
+    function removeGlossaryItem(idx) {
+      const list = getGlossary();
+      list.splice(idx, 1);
+      localStorage.setItem(STORAGE_KEYS.GLOSSARY, JSON.stringify(list));
+      renderGlossary();
+    }
+
+    function renderMasking() {
+      const cfg = getMaskingConfig();
+      document.getElementById('masking-toggle').checked = !!cfg.enabled;
+      const el = document.getElementById('mask-list');
+      if (!cfg.rules || cfg.rules.length === 0) {
+        el.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">등록된 마스킹 규칙이 없습니다.</div>`;
+        return;
+      }
+      el.innerHTML = cfg.rules.map((item, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 bg-white text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-semibold text-slate-800">${item.original}</span>
+            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-[#1B365D] font-bold">${item.alias}</span>
+          </div>
+          <button type="button" onclick="removeMaskItem(${idx})" class="text-slate-400 hover:text-red-600 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function toggleMasking() {
+      const cfg = getMaskingConfig();
+      cfg.enabled = document.getElementById('masking-toggle').checked;
+      localStorage.setItem(STORAGE_KEYS.MASKING, JSON.stringify(cfg));
+      updateHeaderMaskBadge();
+      showToast(cfg.enabled ? '로컬 보안 마스킹이 활성화되었습니다.' : '로컬 보안 마스킹이 비활성화되었습니다.');
+    }
+
+    function updateHeaderMaskBadge() {
+      const cfg = getMaskingConfig();
+      const dot = document.getElementById('header-mask-dot');
+      const text = document.getElementById('header-mask-text');
+      if (cfg.enabled) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.textContent = '보안 마스킹 활성';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+        text.textContent = '보안 마스킹 꺼짐';
+      }
+    }
+
+    function addMaskItem() {
+      const origEl = document.getElementById('mask-original');
+      const aliasEl = document.getElementById('mask-alias');
+      const original = origEl.value.trim();
+      const alias = aliasEl.value.trim();
+      if (!original || !alias) {
+        showToast('원본 민감어와 대체어를 모두 입력하세요.', true);
+        return;
+      }
+      const cfg = getMaskingConfig();
+      cfg.rules.unshift({ original, alias });
+      localStorage.setItem(STORAGE_KEYS.MASKING, JSON.stringify(cfg));
+      origEl.value = '';
+      aliasEl.value = '';
+      renderMasking();
+      showToast('마스킹 규칙이 추가되었습니다.');
+    }
+
+    function removeMaskItem(idx) {
+      const cfg = getMaskingConfig();
+      cfg.rules.splice(idx, 1);
+      localStorage.setItem(STORAGE_KEYS.MASKING, JSON.stringify(cfg));
+      renderMasking();
+    }
+  </script>
+</body>
+</html>
