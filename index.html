@@ -205,6 +205,11 @@
       border: 1px solid #CBD5E1;
       font-weight: 600;
     }
+    .chip.pdf-chip {
+      background: #FEF2F2;
+      color: #991B1B;
+      border-color: #FECACA;
+    }
     .chip button {
       border: none;
       background: none;
@@ -298,12 +303,28 @@
       transition: opacity 0.15s, transform 0.08s;
     }
     .btn:active { transform: scale(0.98); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--navy); color: var(--white); width: 100%; padding: 14px; font-size: 15px; }
     .btn-secondary { background: var(--navy-soft); color: var(--navy); border: 1px solid #CBD5E1; }
     .btn-outline { background: var(--white); color: var(--navy); border: 1px solid var(--border); }
     .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #FECACA; }
+    .btn-abort {
+      background: #DC2626;
+      color: #FFFFFF;
+      padding: 14px 18px;
+      font-size: 14px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+    }
+    .btn-abort:hover { background: #B91C1C; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .gen-control-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .gen-control-row .btn-primary { flex: 1; }
 
     .action-bar {
       display: flex;
@@ -323,8 +344,65 @@
       font-weight: 600;
     }
     .status-banner.info { display: block; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+    .status-banner.warn { display: block; background: var(--warn-bg); color: var(--warn); border: 1px solid #FDE68A; }
     .status-banner.error { display: block; background: var(--danger-bg); color: var(--danger); border: 1px solid #FECACA; }
     .status-banner.success { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid #99F6E4; }
+
+    .progress-bar-box {
+      display: none;
+      margin-top: 10px;
+      background: #FFFFFF;
+      border: 1px solid #BFDBFE;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .progress-bar-box.active { display: block; }
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .timer-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: var(--navy-soft);
+      color: var(--navy);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-indeterminate {
+      width: 40%;
+      height: 100%;
+      background: var(--navy);
+      border-radius: 999px;
+      animation: slideBar 1.4s infinite ease-in-out;
+    }
+    @keyframes slideBar {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--slate);
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .checkbox-row input { width: auto; margin: 0; }
 
     /* ================= DOCUMENT PAPER STYLES ================= */
     .doc-wrapper {
@@ -689,7 +767,7 @@
   <header class="app-header no-print">
     <div>
       <h1>AI 실무 회의록 Pro</h1>
-      <div class="sub">임원 1P 요약 · 실무 상세 · 대우건설 설계/리스크 분석</div>
+      <div class="sub">PDF·음성·메모 통합 · 3종 양식 · 트래픽 강제종료</div>
     </div>
     <span class="badge-mode" id="headerModelBadge">Gemini API</span>
   </header>
@@ -724,20 +802,20 @@
 
       <div class="card">
         <div class="card-title">
-          <span>2. 자료 업로드 (녹취록 · 음성 · 손글씨 메모 통합)</span>
+          <span>2. 자료 업로드 (PDF · 녹취록 · 음성 · 손글씨 메모 통합)</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleData()">샘플 불러오기</button>
         </div>
 
         <div class="upload-grid">
           <div class="upload-box" onclick="document.getElementById('docFileInput').click()">
-            <strong>녹취록 문서 (.docx / .txt)</strong>
-            <span>삼성 노트 내보내기 파일 등</span>
-            <input type="file" id="docFileInput" accept=".docx,.txt,.md" style="display:none" onchange="handleDocUpload(event)" />
+            <strong>문서 / PDF (.pdf / .docx / .txt)</strong>
+            <span>회의자료·도면 PDF, 삼성노트 파일</span>
+            <input type="file" id="docFileInput" accept=".pdf,.docx,.txt,.md,application/pdf" multiple style="display:none" onchange="handleDocUpload(event)" />
           </div>
 
           <div class="upload-box" onclick="document.getElementById('audioFileInput').click()">
             <strong>음성 녹음 (.m4a / .mp3 / .wav)</strong>
-            <span>브라우저 전송 권장 18MB 이하</span>
+            <span>브라우저 전송 권장 20MB 이하</span>
             <input type="file" id="audioFileInput" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm" style="display:none" onchange="handleAudioUpload(event)" />
           </div>
 
@@ -748,19 +826,22 @@
           </div>
         </div>
 
-        <div style="margin-bottom: 10px;">
+        <div style="margin-bottom: 10px; display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('cameraInput').click()">
             카메라로 메모 바로 촬영
           </button>
           <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none" onchange="handleImageUpload(event)" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearAllInputs()">
+            첨부·입력 초기화
+          </button>
         </div>
 
         <div id="attachedChips" class="file-chips"></div>
         <div id="imageThumbs" class="thumb-grid"></div>
 
         <div style="margin-top: 14px;">
-          <label class="field-label" for="transcriptInput">녹취록 텍스트 / 추가 메모 직접 입력 (문서 업로드 시 자동 채워짐)</label>
-          <textarea id="transcriptInput" placeholder="여기에 녹취록 텍스트를 붙여넣거나, 음성 파일 / 손글씨 메모 사진만 첨부한 뒤 생성 버튼을 누르세요."></textarea>
+          <label class="field-label" for="transcriptInput">녹취록 텍스트 / 추가 메모 직접 입력 (Word·TXT 업로드 시 자동 채워짐)</label>
+          <textarea id="transcriptInput" placeholder="여기에 녹취록 텍스트를 붙여넣거나, PDF·음성·손글씨 메모 사진만 첨부한 뒤 생성 버튼을 누르세요."></textarea>
         </div>
       </div>
 
@@ -773,18 +854,35 @@
           </div>
           <div>
             <label class="field-label" for="metaDate">일시 / 장소 (선택)</label>
-            <input type="text" id="metaDate" placeholder="예: 2026-12-11 15:00 / 공단 회의실" />
+            <input type="text" id="metaDate" placeholder="예: 2026-12-16 15:00 / 공단 회의실" />
           </div>
         </div>
         <div>
           <label class="field-label" for="metaAttendees">참석자 / 추가 지시사항 (선택)</label>
-          <input type="text" id="metaAttendees" placeholder="예: 발주처, 설계사, 대우건설 스마트TI팀 (특정 강조 포인트 기재 가능)" />
+          <input type="text" id="metaAttendees" placeholder="예: 발주처, 설계사, 대우건설 (특정 강조 포인트 기재 가능)" />
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary" id="generateBtn" onclick="generateMinutes()">
-        선택한 양식으로 AI 회의록 생성하기
-      </button>
+      <!-- Generate + Force Stop Controls -->
+      <div class="gen-control-row">
+        <button type="button" class="btn btn-primary" id="generateBtn" onclick="generateMinutes()">
+          선택한 양식으로 AI 회의록 생성하기
+        </button>
+        <button type="button" class="btn btn-abort" id="abortBtn" style="display:none;" onclick="abortGeneration()">
+          강제 종료
+        </button>
+      </div>
+
+      <!-- Live Progress & Timer -->
+      <div id="progressBox" class="progress-bar-box">
+        <div class="progress-top">
+          <span id="progressText">AI 분석 준비 중...</span>
+          <span class="timer-pill" id="elapsedTimer">00:00</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-indeterminate"></div>
+        </div>
+      </div>
 
       <div id="statusBanner" class="status-banner"></div>
     </section>
@@ -832,19 +930,23 @@
           <div>
             <label class="field-label" for="modelSelect">사용 모델 선택</label>
             <select id="modelSelect" onchange="toggleCustomModel()">
-              <option value="gemini-2.5-flash">gemini-2.5-flash (권장 · 빠름/멀티모달)</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro (고성능 분석)</option>
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (경량/고속)</option>
-              <option value="gemini-4-hydrogen">gemini-4-hydrogen (최신 AI Studio)</option>
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen (AI Studio 기본 · 고속/멀티모달)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (안정형 · 멀티모달)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (고성능 심층 분석)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (경량/초고속)</option>
               <option value="custom">직접 입력...</option>
             </select>
           </div>
           <div id="customModelWrap" style="display:none;">
             <label class="field-label" for="customModelInput">모델명 직접 입력</label>
-            <input type="text" id="customModelInput" placeholder="예: gemini-2.5-flash" />
+            <input type="text" id="customModelInput" placeholder="예: gemini-4-hydrogen" />
           </div>
         </div>
-        <button type="button" class="btn btn-primary" style="margin-top:8px;" onclick="saveSettings()">설정 저장</button>
+        <label class="checkbox-row">
+          <input type="checkbox" id="autoFallbackChk" checked />
+          <span>AI 트래픽 과부하(503/429) 시 자동 재시도 및 대체 모델 전환 사용</span>
+        </label>
+        <button type="button" class="btn btn-primary" style="margin-top:12px;" onclick="saveSettings()">설정 저장</button>
         <div id="settingsStatus" class="status-banner"></div>
       </div>
 
@@ -888,9 +990,16 @@
     // ================= STATE =================
     let currentPreset = 'working';
     let attachedAudio = null; // { name, mimeType, base64, sizeMB }
+    let attachedPdfs = [];    // [{ name, mimeType, base64, sizeMB }]
     let attachedImages = [];  // [{ name, mimeType, base64, dataUrl }]
-    let attachedDocName = '';
+    let attachedDocNames = [];
     let currentDocData = null;
+
+    // Abort & Timer State
+    let currentAbortController = null;
+    let isUserAborted = false;
+    let timerInterval = null;
+    let startTimeMs = 0;
 
     const DEFAULT_GLOSSARY = [
       '이마스=EMAS',
@@ -941,7 +1050,7 @@
     function getActiveModel() {
       const sel = document.getElementById('modelSelect').value;
       if (sel === 'custom') {
-        return (document.getElementById('customModelInput').value || '').trim() || 'gemini-2.5-flash';
+        return (document.getElementById('customModelInput').value || '').trim() || 'gemini-4-hydrogen';
       }
       return sel;
     }
@@ -949,9 +1058,10 @@
     // ================= SETTINGS =================
     function loadSettings() {
       const apiKey = localStorage.getItem('mm_api_key') || '';
-      const model = localStorage.getItem('mm_model') || 'gemini-2.5-flash';
+      const model = localStorage.getItem('mm_model') || 'gemini-4-hydrogen';
       const glossary = localStorage.getItem('mm_glossary');
       const masking = localStorage.getItem('mm_masking') || '';
+      const autoFallback = localStorage.getItem('mm_auto_fallback');
 
       document.getElementById('apiKeyInput').value = apiKey;
       const selectEl = document.getElementById('modelSelect');
@@ -965,6 +1075,7 @@
       toggleCustomModel();
       document.getElementById('glossaryInput').value = glossary !== null ? glossary : DEFAULT_GLOSSARY;
       document.getElementById('maskingInput').value = masking;
+      document.getElementById('autoFallbackChk').checked = autoFallback !== 'false';
       document.getElementById('headerModelBadge').textContent = model;
     }
 
@@ -973,11 +1084,13 @@
       const model = getActiveModel();
       const glossary = document.getElementById('glossaryInput').value;
       const masking = document.getElementById('maskingInput').value;
+      const autoFallback = document.getElementById('autoFallbackChk').checked;
 
       localStorage.setItem('mm_api_key', apiKey);
       localStorage.setItem('mm_model', model);
       localStorage.setItem('mm_glossary', glossary);
       localStorage.setItem('mm_masking', masking);
+      localStorage.setItem('mm_auto_fallback', String(autoFallback));
       document.getElementById('headerModelBadge').textContent = model;
 
       const st = document.getElementById('settingsStatus');
@@ -986,41 +1099,70 @@
       setTimeout(() => { st.className = 'status-banner'; }, 3000);
     }
 
-    // ================= FILE UPLOADS =================
+    // ================= FILE UPLOADS (PDF + DOCX + TXT + AUDIO + IMAGES) =================
     async function handleDocUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        let extracted = '';
-        if (file.name.toLowerCase().endsWith('.docx')) {
-          const arrayBuffer = await file.arrayBuffer();
-          const result = await mammoth.extractRawText({ arrayBuffer });
-          extracted = result.value;
-        } else {
-          extracted = await file.text();
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        try {
+          if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+            const sizeMB = +(file.size / (1024 * 1024)).toFixed(2);
+            if (sizeMB > 20) {
+              showStatus(`PDF 파일(${file.name}, ${sizeMB}MB)이 20MB를 초과합니다. 용량을 줄이거나 분할해 올려주세요.`, 'error');
+              continue;
+            }
+            const base64 = await readFileAsBase64(file);
+            attachedPdfs.push({ name: file.name, mimeType: 'application/pdf', base64, sizeMB });
+            showStatus(`PDF 첨부 완료: ${file.name} (${sizeMB}MB) — 텍스트·표·도면까지 통합 인식합니다.`, 'success');
+          } else if (lower.endsWith('.docx')) {
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer });
+            appendTranscript(result.value);
+            attachedDocNames.push(file.name);
+            showStatus(`Word 문서 불러오기 완료: ${file.name}`, 'success');
+          } else {
+            const text = await file.text();
+            appendTranscript(text);
+            attachedDocNames.push(file.name);
+            showStatus(`텍스트 문서 불러오기 완료: ${file.name}`, 'success');
+          }
+        } catch (err) {
+          showStatus(`파일 처리 오류 (${file.name}): ` + err.message, 'error');
         }
-        attachedDocName = file.name;
-        const ta = document.getElementById('transcriptInput');
-        ta.value = ta.value.trim() ? (ta.value.trim() + '\n\n' + extracted.trim()) : extracted.trim();
-        renderAttachments();
-        showStatus(`문서 불러오기 완료: ${file.name}`, 'success');
-      } catch (err) {
-        showStatus('문서 읽기 오류: ' + err.message, 'error');
       }
+      renderAttachments();
       e.target.value = '';
     }
 
-    function handleAudioUpload(e) {
+    function appendTranscript(text) {
+      const cleaned = (text || '').trim();
+      if (!cleaned) return;
+      const ta = document.getElementById('transcriptInput');
+      ta.value = ta.value.trim() ? (ta.value.trim() + '\n\n' + cleaned) : cleaned;
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleAudioUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
       const sizeMB = +(file.size / (1024 * 1024)).toFixed(2);
       if (sizeMB > 20) {
         showStatus(`음성 파일이 ${sizeMB}MB입니다. 브라우저 직접 전송은 20MB 이하를 권장합니다.`, 'error');
+        e.target.value = '';
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const base64 = reader.result.split(',')[1];
+      try {
+        const base64 = await readFileAsBase64(file);
         let mime = file.type;
         if (!mime) {
           const ext = file.name.split('.').pop().toLowerCase();
@@ -1030,8 +1172,9 @@
         attachedAudio = { name: file.name, mimeType: mime, base64, sizeMB };
         renderAttachments();
         showStatus(`음성 파일 첨부됨: ${file.name} (${sizeMB}MB)`, 'success');
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        showStatus('음성 파일 읽기 오류: ' + err.message, 'error');
+      }
       e.target.value = '';
     }
 
@@ -1085,15 +1228,30 @@
       });
     }
 
+    function clearAllInputs() {
+      attachedAudio = null;
+      attachedPdfs = [];
+      attachedImages = [];
+      attachedDocNames = [];
+      document.getElementById('transcriptInput').value = '';
+      renderAttachments();
+      showStatus('첨부 파일과 입력 텍스트를 초기화했습니다.', 'info');
+    }
+
     function renderAttachments() {
       const chips = document.getElementById('attachedChips');
       chips.innerHTML = '';
-      if (attachedDocName) {
-        chips.innerHTML += `<span class="chip">문서: ${escapeHtml(attachedDocName)} <button onclick="attachedDocName='';renderAttachments()">×</button></span>`;
-      }
+
+      attachedPdfs.forEach((pdf, idx) => {
+        chips.innerHTML += `<span class="chip pdf-chip">PDF: ${escapeHtml(pdf.name)} (${pdf.sizeMB}MB) <button onclick="attachedPdfs.splice(${idx},1);renderAttachments()">×</button></span>`;
+      });
+      attachedDocNames.forEach((name, idx) => {
+        chips.innerHTML += `<span class="chip">문서: ${escapeHtml(name)} <button onclick="attachedDocNames.splice(${idx},1);renderAttachments()">×</button></span>`;
+      });
       if (attachedAudio) {
         chips.innerHTML += `<span class="chip">음성: ${escapeHtml(attachedAudio.name)} (${attachedAudio.sizeMB}MB) <button onclick="attachedAudio=null;renderAttachments()">×</button></span>`;
       }
+
       const thumbs = document.getElementById('imageThumbs');
       thumbs.innerHTML = '';
       attachedImages.forEach((img, idx) => {
@@ -1110,6 +1268,62 @@
       const el = document.getElementById('statusBanner');
       el.className = `status-banner ${type}`;
       el.textContent = msg;
+    }
+
+    // ================= TIMER & ABORT CONTROL =================
+    function startProgressUI(message) {
+      document.getElementById('generateBtn').disabled = true;
+      document.getElementById('abortBtn').style.display = 'inline-flex';
+      document.getElementById('progressBox').classList.add('active');
+      document.getElementById('progressText').textContent = message;
+      startTimeMs = Date.now();
+      updateElapsedTimer();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(updateElapsedTimer, 500);
+    }
+
+    function updateProgressMessage(message) {
+      document.getElementById('progressText').textContent = message;
+    }
+
+    function updateElapsedTimer() {
+      const sec = Math.floor((Date.now() - startTimeMs) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      document.getElementById('elapsedTimer').textContent = `${mm}:${ss}`;
+    }
+
+    function stopProgressUI() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById('generateBtn').disabled = false;
+      document.getElementById('abortBtn').style.display = 'none';
+      document.getElementById('progressBox').classList.remove('active');
+      currentAbortController = null;
+    }
+
+    function abortGeneration() {
+      isUserAborted = true;
+      if (currentAbortController) {
+        currentAbortController.abort();
+      }
+      stopProgressUI();
+      showStatus('사용자에 의해 회의록 생성이 강제 종료되었습니다. 잠시 후 다시 시도하거나 설정 탭에서 다른 모델을 선택해 보세요.', 'warn');
+    }
+
+    function abortableSleep(ms, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        const id = setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+        }, ms);
+        function onAbort() {
+          clearTimeout(id);
+          reject(new DOMException('Aborted', 'AbortError'));
+        }
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
     }
 
     // ================= MASKING & GLOSSARY =================
@@ -1155,9 +1369,9 @@
       const commonRules = `
 [공통 작성 원칙]
 1. 구어체, 추임새, 중복 발언, 잡담을 제거하고 간결한 개조식(명사형 종결)으로 작성하세요.
-2. 제공된 녹취록 텍스트, 음성 파일, 손글씨 메모 사진 내용을 모두 종합해 누락 없이 반영하세요. (손글씨 메모의 핵심 수치·체크사항·우려사항은 관련 안건과 인사이트 섹션에 자연스럽게 녹여내세요.)
+2. 제공된 PDF 회의자료·도면, 녹취록 텍스트, 음성 파일, 손글씨 메모 사진 내용을 모두 종합해 누락 없이 반영하세요. (PDF 내 수치·표·안건과 손글씨 메모의 핵심 체크사항을 관련 안건 및 인사이트에 정확히 통합하세요.)
 3. STT 오타 및 전문 용어는 문맥과 아래 용어 사전에 따라 정확히 교정하세요.
-4. 녹취록에 없는 내용을 임의로 지어내지 말고, 불명확한 담당자·기한·수치는 "[확인 필요]"로 표시하세요.
+4. 자료에 없는 내용을 임의로 지어내지 말고, 불명확한 담당자·기한·수치는 "[확인 필요]"로 표시하세요.
 5. 반드시 유효한 JSON 객체 하나만 출력하세요. 마크다운 코드블록(\`\`\`json 등)이나 부가 설명을 넣지 마세요.
 
 [사용자 사전 입력 정보]
@@ -1241,7 +1455,7 @@ ${glossaryText || '(없음)'}
       return commonRules + `
 [양식 지침: 실무자용 상세 회의록]
 - 팀 내 공유 및 후속 업무 추적에 바로 사용할 수 있도록 안건별 논의와 결정사항, 담당자별 Action Item, 미결 사항을 빠짐없이 구조화하세요.
-- 마지막 섹션(practicalInsights)은 단순 메모 전사가 아니라, 회의 내용과 손글씨 메모를 종합 분석해 **실무자가 놓치기 쉬운 리스크, 유관부서/발주처 선제 협의 포인트, 차기 회의 전 준비해야 할 핵심 사항**을 인사이트 형태로 정리하세요.
+- 마지막 섹션(practicalInsights)은 단순 메모 전사가 아니라, 회의 자료(PDF 포함)·녹취록·손글씨 메모를 종합 분석해 **실무자가 놓치기 쉬운 리스크, 유관부서/발주처 선제 협의 포인트, 차기 회의 전 준비해야 할 핵심 사항**을 인사이트 형태로 정리하세요.
 
 [필수 JSON 스키마]
 {
@@ -1269,22 +1483,86 @@ ${glossaryText || '(없음)'}
 }`;
     }
 
-    // ================= GENERATE VIA GEMINI API =================
+    // ================= GENERATE VIA GEMINI API (WITH ABORT & 503/429 RETRY) =================
+    async function callGeminiWithRetry(apiKey, primaryModel, parts, allowFallback, signal) {
+      const fallbackPool = ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+      const modelQueue = [primaryModel];
+      if (allowFallback) {
+        fallbackPool.forEach(m => { if (!modelQueue.includes(m)) modelQueue.push(m); });
+      }
+
+      let lastError = null;
+
+      for (let mIdx = 0; mIdx < modelQueue.length; mIdx++) {
+        const model = modelQueue[mIdx];
+        const maxAttempts = mIdx === 0 ? 2 : 1;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+          const label = mIdx === 0
+            ? (attempt === 1 ? `${model} 분석 중...` : `트래픽 지연 감지 — ${model} 재시도 (${attempt}/${maxAttempts})...`)
+            : `트래픽 과부하로 대체 모델(${model}) 전환 분석 중...`;
+          updateProgressMessage(label);
+
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts }],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok) {
+            return { data, usedModel: model };
+          }
+
+          const errMsg = data?.error?.message || `HTTP ${resp.status} 오류`;
+          lastError = new Error(`[${model}] ${errMsg}`);
+
+          // 429(요청 과다) / 503(서버 과부하) / 404(모델명 미지원) 시 재시도 또는 대체 모델 전환
+          const isTrafficOrModelErr = [429, 503, 500, 404].includes(resp.status);
+          if (!isTrafficOrModelErr) {
+            throw lastError; // API 키 오류(400/401/403) 등은 즉시 중단
+          }
+
+          if (resp.status === 404) {
+            break; // 모델명 미지원이면 바로 다음 대체 모델로
+          }
+
+          if (attempt < maxAttempts) {
+            updateProgressMessage(`AI 트래픽 혼잡(${resp.status}) — 3초 후 자동 재시도합니다. (강제 종료 가능)`);
+            await abortableSleep(3000, signal);
+          }
+        }
+      }
+
+      throw lastError || new Error('AI 응답 생성에 실패했습니다.');
+    }
+
     async function generateMinutes() {
       const apiKey = (localStorage.getItem('mm_api_key') || '').trim();
       const rawText = document.getElementById('transcriptInput').value.trim();
 
-      if (!rawText && !attachedAudio && attachedImages.length === 0) {
-        showStatus('녹취록 텍스트, 음성 파일, 또는 메모 사진 중 하나 이상을 입력해 주세요.', 'error');
+      if (!rawText && !attachedAudio && attachedPdfs.length === 0 && attachedImages.length === 0) {
+        showStatus('PDF, 녹취록 텍스트, 음성 파일, 또는 메모 사진 중 하나 이상을 입력해 주세요.', 'error');
         return;
       }
 
       if (!apiKey) {
-        showStatus('설정 탭에서 Gemini API Key를 먼저 등록해 주세요. (테스트는 "샘플 불러오기" 후 바로 가능합니다)', 'error');
+        showStatus('설정 탭에서 Gemini API Key를 먼저 등록해 주세요. (테스트는 "샘플 불러오기"로 바로 가능합니다)', 'error');
         return;
       }
 
       const model = getActiveModel();
+      const allowFallback = document.getElementById('autoFallbackChk').checked;
       const glossary = document.getElementById('glossaryInput').value || '';
       const maskPairs = parsePairs(document.getElementById('maskingInput').value || '');
 
@@ -1301,6 +1579,9 @@ ${glossaryText || '(없음)'}
       if (maskedTranscript) {
         parts.push({ text: `\n[녹취록 및 텍스트 메모]\n${maskedTranscript}` });
       }
+      attachedPdfs.forEach(pdf => {
+        parts.push({ inlineData: { mimeType: 'application/pdf', data: pdf.base64 } });
+      });
       if (attachedAudio) {
         parts.push({ inlineData: { mimeType: attachedAudio.mimeType, data: attachedAudio.base64 } });
       }
@@ -1308,28 +1589,19 @@ ${glossaryText || '(없음)'}
         parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
       });
 
-      const btn = document.getElementById('generateBtn');
-      btn.disabled = true;
-      showStatus(`Gemini(${model})로 선택한 양식 분석 중... (음성·이미지 포함 시 15~40초 소요)`, 'info');
+      isUserAborted = false;
+      currentAbortController = new AbortController();
+      startProgressUI(`${model}로 자료 분석 중... (지연 시 우측 '강제 종료' 가능)`);
+      document.getElementById('statusBanner').className = 'status-banner';
 
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-
-        const data = await resp.json();
-        if (!resp.ok) {
-          throw new Error(data?.error?.message || `HTTP ${resp.status} 오류`);
-        }
+        const { data, usedModel } = await callGeminiWithRetry(
+          apiKey,
+          model,
+          parts,
+          allowFallback,
+          currentAbortController.signal
+        );
 
         const rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!rawOutput) throw new Error('AI 응답이 비어 있습니다.');
@@ -1341,12 +1613,15 @@ ${glossaryText || '(없음)'}
 
         currentDocData = parsed;
         renderDocument(parsed);
-        showStatus('회의록이 성공적으로 생성되었습니다.', 'success');
+        stopProgressUI();
+        showStatus(`회의록 생성 완료 (사용 모델: ${usedModel})`, 'success');
         switchTab('tab-doc');
       } catch (err) {
-        showStatus('생성 실패: ' + err.message + ' (설정 탭에서 모델명 또는 API 키를 확인해 주세요)', 'error');
-      } finally {
-        btn.disabled = false;
+        if (isUserAborted || err.name === 'AbortError') {
+          return; // abortGeneration()에서 이미 안내 처리
+        }
+        stopProgressUI();
+        showStatus('생성 실패: ' + err.message + ' (설정 탭에서 API 키 또는 모델명을 확인해 주세요)', 'error');
       }
     }
 
@@ -1930,4 +2205,4 @@ ${glossaryText || '(없음)'}
     }
   </script>
 </body>
-</html>
+</html
