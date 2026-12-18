@@ -891,6 +891,7 @@
     <section id="tab-doc" class="tab-panel">
       <div class="action-bar no-print">
         <button type="button" class="btn btn-primary" style="width:auto; padding:10px 14px;" onclick="window.print()">A4 PDF 저장 / 인쇄</button>
+        <button type="button" class="btn btn-secondary" style="background:#1E3A8A; color:#FFFFFF; border-color:#1E3A8A;" onclick="downloadWordDoc()">워드(.doc) 다운로드</button>
         <button type="button" class="btn btn-secondary" onclick="saveCurrentToArchive()">보관함 저장</button>
         <button type="button" class="btn btn-outline" onclick="copyMinutesText()">텍스트 복사</button>
       </div>
@@ -2018,6 +2019,213 @@ ${glossaryText || '(없음)'}
       });
     }
 
+    function downloadWordDoc() {
+      const docEl = document.getElementById('printableDoc');
+      if (!docEl) return alert('다운로드할 회의록이 없습니다.');
+
+      // Clone DOM to preserve all user inline edits without mutating the screen
+      const clone = docEl.cloneNode(true);
+      clone.querySelectorAll('.no-print, button').forEach(el => el.remove());
+      clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+
+      // Convert CSS Grid (.exec-grid) to a 2-column table for MS Word compatibility
+      clone.querySelectorAll('.exec-grid').forEach(grid => {
+        const panels = Array.from(grid.children);
+        if (panels.length === 2) {
+          const tbl = document.createElement('table');
+          tbl.setAttribute('class', 'word-exec-grid');
+          tbl.setAttribute('width', '100%');
+          tbl.innerHTML = `<tr>
+            <td width="50%" valign="top" class="word-exec-cell">${panels[0].innerHTML}</td>
+            <td width="50%" valign="top" class="word-exec-cell warn-cell">${panels[1].innerHTML}</td>
+          </tr>`;
+          grid.replaceWith(tbl);
+        }
+      });
+
+      const rawTitle = (docEl.querySelector('.doc-title')?.textContent || '회의록').trim();
+      const safeTitle = rawTitle.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_').slice(0, 40);
+      const presetMap = { executive: '임원1P', working: '실무상세', technical: '기술리스크' };
+      const presetTag = presetMap[currentDocData?.preset || currentPreset] || '회의록';
+      const today = new Date().toISOString().slice(0, 10);
+      const filename = `회의록_${presetTag}_${safeTitle}_${today}.doc`;
+
+      const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(rawTitle)}</title>
+  <!--[if gte mso 9]>
+  <xml>
+    <w:WordDocument>
+      <w:View>Print</w:View>
+      <w:Zoom>100</w:Zoom>
+      <w:DoNotOptimizeForBrowser/>
+    </w:WordDocument>
+  </xml>
+  <![endif]-->
+  <style>
+    @page Section1 {
+      size: 595.3pt 841.9pt;
+      margin: 42pt 38pt 42pt 38pt;
+      mso-header-margin: 24pt;
+      mso-footer-margin: 24pt;
+    }
+    div.Section1 { page: Section1; }
+    body {
+      font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+      font-size: 10pt;
+      color: #0F172A;
+      line-height: 1.5;
+    }
+    .doc-top-bar {
+      border-top: 3pt solid #0F2537;
+      border-bottom: 1.5pt solid #0F2537;
+      padding: 8pt 0;
+      margin-bottom: 12pt;
+    }
+    .doc-top-bar.tech-theme { border-top-color: #7F1D1D; }
+    .doc-top-bar.exec-theme { border-top-color: #1E3A8A; border-bottom-color: #1E3A8A; }
+    .doc-kicker { font-size: 8.5pt; font-weight: bold; color: #1B3A54; margin-bottom: 3pt; }
+    .doc-title { font-size: 16pt; font-weight: bold; color: #0F2537; margin: 0 0 4pt 0; }
+    .doc-type-pill {
+      display: inline-block;
+      font-size: 8.5pt;
+      font-weight: bold;
+      padding: 2pt 6pt;
+      background: #0F2537;
+      color: #FFFFFF;
+    }
+    .doc-type-pill.tech { background: #7F1D1D; }
+    .doc-type-pill.exec { background: #1E3A8A; }
+
+    table.meta-table, table.doc-table, table.word-exec-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10pt;
+      font-size: 9.5pt;
+    }
+    table.meta-table th, table.meta-table td,
+    table.doc-table th, table.doc-table td {
+      border: 1pt solid #CBD5E1;
+      padding: 5pt 7pt;
+      vertical-align: top;
+    }
+    table.meta-table th {
+      background: #EEF3F7;
+      color: #0F2537;
+      font-weight: bold;
+      width: 16%;
+    }
+    table.doc-table th {
+      background: #0F2537;
+      color: #FFFFFF;
+      font-weight: bold;
+    }
+    table.doc-table.risk-table th { background: #7F1D1D; }
+    table.word-exec-grid td.word-exec-cell {
+      border: 1pt solid #CBD5E1;
+      padding: 8pt;
+      background: #FFFFFF;
+    }
+    table.word-exec-grid td.warn-cell {
+      border-color: #FECACA;
+      background: #FFFBFB;
+    }
+    table.word-exec-grid h4 {
+      margin: 0 0 5pt 0;
+      font-size: 10pt;
+      color: #0F2537;
+      border-bottom: 0.75pt solid #E2E8F0;
+      padding-bottom: 3pt;
+    }
+    table.word-exec-grid td.warn-cell h4 { color: #991B1B; }
+
+    .doc-sec-title {
+      font-size: 11.5pt;
+      font-weight: bold;
+      color: #0F2537;
+      border-left: 3pt solid #0F2537;
+      padding-left: 6pt;
+      margin: 13pt 0 6pt 0;
+    }
+    .doc-sec-title.risk-title { border-left-color: #991B1B; color: #7F1D1D; }
+    .doc-sec-title.insight-title { border-left-color: #0F766E; color: #115E59; }
+
+    .summary-box {
+      background: #F8FAFC;
+      border: 1pt solid #CBD5E1;
+      border-left: 3pt solid #0F2537;
+      padding: 8pt 10pt;
+      margin-bottom: 10pt;
+    }
+    .exec-hero-box {
+      background: #EFF6FF;
+      border: 1pt solid #93C5FD;
+      border-left: 4pt solid #1E3A8A;
+      padding: 8pt 10pt;
+      margin-bottom: 10pt;
+    }
+    .exec-hero-label { font-size: 8.5pt; font-weight: bold; color: #1E3A8A; margin-bottom: 3pt; }
+    .exec-hero-text { font-size: 10.5pt; font-weight: bold; color: #0F172A; }
+    .insight-box {
+      background: #F0FDFA;
+      border: 1pt solid #99F6E4;
+      border-left: 3pt solid #0F766E;
+      padding: 8pt 10pt;
+    }
+    .agenda-card {
+      border: 1pt solid #E2E8F0;
+      padding: 8pt 10pt;
+      margin-bottom: 8pt;
+    }
+    .agenda-head {
+      font-size: 10.5pt;
+      font-weight: bold;
+      color: #0F2537;
+      border-bottom: 0.75pt dashed #CBD5E1;
+      padding-bottom: 4pt;
+      margin-bottom: 5pt;
+    }
+    .agenda-row { margin-bottom: 4pt; }
+    .agenda-label {
+      font-size: 8.5pt;
+      font-weight: bold;
+      background: #EEF3F7;
+      color: #0F2537;
+      padding: 1pt 5pt;
+      margin-right: 4pt;
+    }
+    .agenda-label.dec { background: #DBEAFE; color: #1E40AF; }
+    .agenda-label.std { background: #F1F5F9; color: #334155; }
+    .risk-badge { font-weight: bold; padding: 1pt 5pt; font-size: 9pt; }
+    .risk-high { background: #FEE2E2; color: #991B1B; }
+    .risk-mid { background: #FEF3C7; color: #92400E; }
+    .risk-low { background: #DCFCE7; color: #166534; }
+    ul.doc-list { margin: 2pt 0 2pt 14pt; padding: 0; }
+    ul.doc-list li { margin-bottom: 3pt; }
+  </style>
+</head>
+<body>
+  <div class="Section1">
+    ${clone.innerHTML}
+  </div>
+</body>
+</html>`;
+
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     // ================= SAMPLE DEMO (3 PRESETS INSTANT PREVIEW) =================
     function loadSampleData() {
       document.getElementById('metaTitle').value = '가덕도 신공항 실시설계 평면배치 및 주요 쟁점 검토 회의';
@@ -2205,4 +2413,4 @@ ${glossaryText || '(없음)'}
     }
   </script>
 </body>
-</html
+</html>
